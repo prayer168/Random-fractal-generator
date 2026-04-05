@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>華麗動畫版分形生成器</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --panel: rgba(2, 6, 23, 0.78);
+      --card: rgba(15, 23, 42, 0.76);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #7dd3fc;
+      --accent2: #c084fc;
+      --line: rgba(148, 163, 184, 0.16);
+      --glow: 0 0 24px rgba(125, 211, 252, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 25%),
+        radial-gradient(circle at 80% 15%, rgba(192, 132, 252, 0.18), transparent 24%),
+        radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.12), transparent 28%),
+        linear-gradient(135deg, #020617, #0f172a 55%, #111827);
+    }
+
+    body {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      overflow: hidden;
+      min-width: 1364px;
+      min-height: 768px;
+      align-items: start;
+    }
+
+    .sidebar {
+      padding: 20px;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      position: relative;
+      z-index: 2;
+      height: 100vh;
+      align-self: start;
+    }
+
+    .title {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+      text-shadow: 0 0 18px rgba(125, 211, 252, 0.15);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .group {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.72));
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+
+    .group h3 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.92rem;
+      margin-bottom: 10px;
+    }
+
+    input[type="range"], select, input[type="color"] {
+      width: 100%;
+      margin-top: 6px;
+      accent-color: #7dd3fc;
+    }
+
+    select {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.88);
+      color: var(--text);
+    }
+
+    .value {
+      color: var(--accent);
+      font-weight: 800;
+      margin-left: 8px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: rgba(30, 41, 59, 0.45);
+      font-size: 0.88rem;
+    }
+
+    button {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(1px); }
+
+    .primary {
+      color: white;
+      background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+      box-shadow: 0 12px 28px rgba(56, 189, 248, 0.25);
+    }
+
+    .secondary {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 18px;
+      overflow: auto;
+      min-width: 1024px;
+      min-height: 768px;
+      align-self: start;
+    }
+
+    .canvas-shell {
+      position: relative;
+      border-radius: 28px;
+      padding: 10px;
+      background: linear-gradient(135deg, rgba(125, 211, 252, 0.18), rgba(192, 132, 252, 0.14));
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.42);
+    }
+
+    canvas {
+      display: block;
+      width: 1024px;
+      height: 768px;
+      border-radius: 22px;
+      background: #020617;
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: inset 0 0 120px rgba(125, 211, 252, 0.05);
+    }
+
+    .overlay {
+      position: absolute;
+      right: 28px;
+      top: 28px;
+      z-index: 3;
+      background: rgba(2, 6, 23, 0.42);
+      border: 1px solid rgba(255,255,255,0.08);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.2);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+
+    .meter {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .meter > span {
+      display: block;
+      height: 100%;
+      width: 60%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #38bdf8, #8b5cf6);
+      box-shadow: var(--glow);
+    }
+
+    @media (max-width: 980px) {
+      body { grid-template-columns: 1fr; overflow: auto; min-width: auto; min-height: auto; align-items: start; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--line); height: 320px; }
+      .canvas-wrap { padding: 12px; min-width: auto; min-height: auto; align-items: flex-start; justify-content: flex-start; }
+      canvas { width: 1024px; height: 768px; }
+      .overlay { right: 18px; top: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="title">華麗動畫版分形生成器</div>
+    <div class="subtitle">
+      升級為發光、漸層、粒子流動與自動生長動畫的分形畫面。可切換不同分形類型，並開啟夢幻背景與自動播放效果。
+    </div>
+
+    <div class="group">
+      <h3>生成設定</h3>
+      <label>
+        分形類型
+        <select id="mode">
+          <option value="tree">極光分形樹</option>
+          <option value="koch">流光 Koch 雪花</option>
+          <option value="lsystem">夢境植物分形</option>
+          <option value="chaos">星塵混沌分形</option>
+        </select>
+      </label>
+      <label>
+        遞迴 / 世代
+        <span class="value" id="depthValue">6</span>
+        <input id="depth" type="range" min="1" max="8" value="6" />
+      </label>
+      <label>
+        隨機度
+        <span class="value" id="randomnessValue">42</span>
+        <input id="randomness" type="range" min="0" max="100" value="42" />
+      </label>
+      <label>
+        動畫速度
+        <span class="value" id="speedValue">72</span>
+        <input id="speed" type="range" min="10" max="100" value="72" />
+      </label>
+      <div class="row">
+        <label>
+          主色
+          <input id="strokeColor" type="color" value="#7dd3fc" />
+        </label>
+        <label>
+          副色
+          <input id="accentColor" type="color" value="#c084fc" />
+        </label>
+      </div>
+      <label>
+        背景顏色
+        <input id="bgColor" type="color" value="#020617" />
+      </label>
+      <div class="toggle-row">
+        <label class="chip">自動播放 <input id="autoPlay" type="checkbox" checked /></label>
+        <label class="chip">粒子光點 <input id="particles" type="checkbox" checked /></label>
+      </div>
+      <div class="toggle-row">
+        <label class="chip">拖影殘影 <input id="trail" type="checkbox" checked /></label>
+        <label class="chip">背景星空 <input id="stars" type="checkbox" checked /></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>操作按鈕</h3>
+      <button class="primary" id="generateBtn">重新生成動畫</button>
+      <button class="secondary" id="pauseBtn">暫停 / 繼續動畫</button>
+      <button class="secondary" id="saveBtn">下載 PNG 圖片</button>
+      <button class="secondary" id="clearBtn">清除畫面</button>
+    </div>
+
+    <div class="group">
+      <h3>畫面氛圍</h3>
+      <div class="hint">目前動畫會依時間緩慢改變線條發光、背景粒子與分形角度，讓每次生成都有動態藝術感。</div>
+      <div class="meter"><span id="meterBar"></span></div>
+    </div>
+
+    <div class="group">
+      <h3>說明</h3>
+      <div class="hint">
+        1. 選擇分形類型後按「重新生成動畫」<br>
+        2. 可開啟自動播放，讓分形持續變化<br>
+        3. 下載 PNG 可作為教材封面、海報背景或數位藝術素材
+      </div>
+    </div>
+  </aside>
+
+  <main class="canvas-wrap">
+    <div class="canvas-shell">
+      <canvas id="canvas" width="1024" height="768"></canvas>
+      <div class="overlay" id="overlay">動畫準備中…</div>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const modeEl = document.getElementById('mode');
+    const depthEl = document.getElementById('depth');
+    const randomnessEl = document.getElementById('randomness');
+    const speedEl = document.getElementById('speed');
+    const depthValue = document.getElementById('depthValue');
+    const randomnessValue = document.getElementById('randomnessValue');
+    const speedValue = document.getElementById('speedValue');
+    const strokeColorEl = document.getElementById('strokeColor');
+    const accentColorEl = document.getElementById('accentColor');
+    const bgColorEl = document.getElementById('bgColor');
+    const autoPlayEl = document.getElementById('autoPlay');
+    const particlesEl = document.getElementById('particles');
+    const trailEl = document.getElementById('trail');
+    const starsEl = document.getElementById('stars');
+    const generateBtn = document.getElementById('generateBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const overlay = document.getElementById('overlay');
+    const meterBar = document.getElementById('meterBar');
+
+    let animationId = null;
+    let paused = false;
+    let time = 0;
+    let seed = Math.random() * 10000;
+    let glowParticles = [];
+    let starField = [];
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function hexToRgb(hex) {
+      const bigint = parseInt(hex.slice(1), 16);
+      return {
+        r: (bigint >> 16) & 255,
+        g: (bigint >> 8) & 255,
+        b: bigint & 255,
+      };
+    }
+
+    function mixColor(hex1, hex2, t, alpha = 1) {
+      const c1 = hexToRgb(hex1);
+      const c2 = hexToRgb(hex2);
+      const r = Math.round(lerp(c1.r, c2.r, t));
+      const g = Math.round(lerp(c1.g, c2.g, t));
+      const b = Math.round(lerp(c1.b, c2.b, t));
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function updateLabels() {
+      depthValue.textContent = depthEl.value;
+      randomnessValue.textContent = randomnessEl.value;
+      speedValue.textContent = speedEl.value;
+    }
+
+    function clearCanvas(force = false) {
+      if (force || !trailEl.checked) {
+        ctx.fillStyle = bgColorEl.value;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.fillStyle = mixColor(bgColorEl.value, '#000000', 0.2, 0.14);
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    function initStars() {
+      starField = Array.from({ length: 140 }, () => ({
+        x: rand(0, canvas.width),
+        y: rand(0, canvas.height),
+        r: rand(0.4, 1.8),
+        a: rand(0.25, 0.95),
+        s: rand(0.1, 0.45)
+      }));
+    }
+
+    function initParticles() {
+      glowParticles = Array.from({ length: 80 }, () => ({
+        x: rand(0, canvas.width),
+        y: rand(0, canvas.height),
+        r: rand(1.2, 3.5),
+        vx: rand(-0.35, 0.35),
+        vy: rand(-0.25, 0.25),
+        life: rand(0.2, 1),
+      }));
+    }
+
+    function drawBackgroundFX() {
+      if (starsEl.checked) {
+        for (const s of starField) {
+          s.y += s.s;
+          if (s.y > canvas.height + 5) {
+            s.y = -5;
+            s.x = rand(0, canvas.width);
+          }
+          const pulse = 0.5 + Math.sin(time * 0.04 + s.x * 0.01) * 0.25;
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(255,255,255,${s.a * pulse})`;
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const grad = ctx.createRadialGradient(
+        canvas.width * 0.5,
+        canvas.height * 0.5,
+        100,
+        canvas.width * 0.5,
+        canvas.height * 0.5,
+        520
+      );
+      grad.addColorStop(0, mixColor(strokeColorEl.value, accentColorEl.value, 0.5, 0.08));
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawGlowParticles() {
+      if (!particlesEl.checked) return;
+      for (const p of glowParticles) {
+        p.x += p.vx + Math.sin(time * 0.01 + p.y * 0.01) * 0.15;
+        p.y += p.vy + Math.cos(time * 0.008 + p.x * 0.01) * 0.08;
+        if (p.x < -10) p.x = canvas.width + 10;
+        if (p.x > canvas.width + 10) p.x = -10;
+        if (p.y < -10) p.y = canvas.height + 10;
+        if (p.y > canvas.height + 10) p.y = -10;
+        const alpha = 0.22 + 0.2 * Math.sin(time * 0.05 + p.x * 0.01);
+        const fill = mixColor(strokeColorEl.value, accentColorEl.value, (Math.sin(time * 0.03 + p.y * 0.01) + 1) / 2, alpha);
+        ctx.beginPath();
+        ctx.fillStyle = fill;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = fill;
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    function styleLine(t, width) {
+      const glow = mixColor(strokeColorEl.value, accentColorEl.value, t, 0.9);
+      ctx.strokeStyle = glow;
+      ctx.fillStyle = glow;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowBlur = 12 + t * 18;
+      ctx.shadowColor = glow;
+    }
+
+    function drawTree(x, y, length, angle, depth, randomness, phase) {
+      if (depth === 0 || length < 2) return;
+      const sway = Math.sin(phase + depth * 0.8 + x * 0.002) * randomness * 0.004;
+      const x2 = x + Math.cos(angle + sway) * length;
+      const y2 = y + Math.sin(angle + sway) * length;
+      const t = (Math.sin(phase + depth * 0.7) + 1) / 2;
+      styleLine(t, Math.max(0.8, depth * 1.25));
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      if (depth < 3) {
+        ctx.beginPath();
+        ctx.fillStyle = mixColor(strokeColorEl.value, accentColorEl.value, 0.8, 0.35);
+        ctx.arc(x2, y2, 2.8 + t * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const branchCount = depth % 3 === 0 ? 3 : 2;
+      for (let i = 0; i < branchCount; i++) {
+        const base = branchCount === 3 ? [-1, 0, 1][i] : (i === 0 ? -1 : 1);
+        const spread = base * (0.3 + randomness * 0.002 + Math.sin(phase + i) * 0.08);
+        const nextAngle = angle + spread;
+        const shrink = 0.72 + Math.sin(phase + i + depth) * 0.03;
+        drawTree(x2, y2, length * shrink, nextAngle, depth - 1, randomness, phase);
+      }
+    }
+
+    function kochSegment(ax, ay, bx, by, depth, randomness, phase) {
+      if (depth === 0) {
+        const t = (Math.sin(phase + ax * 0.004 + ay * 0.002) + 1) / 2;
+        styleLine(t, 1.2 + t * 1.3);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        return;
+      }
+      const dx = bx - ax;
+      const dy = by - ay;
+      const x1 = ax + dx / 3;
+      const y1 = ay + dy / 3;
+      const x3 = ax + dx * 2 / 3;
+      const y3 = ay + dy * 2 / 3;
+      const wobble = Math.sin(phase + ax * 0.002 + depth) * randomness * 0.0016;
+      const angle = Math.atan2(dy, dx) - Math.PI / 3 + wobble;
+      const len = Math.hypot(dx, dy) / 3;
+      const x2 = x1 + Math.cos(angle) * len;
+      const y2 = y1 + Math.sin(angle) * len;
+      kochSegment(ax, ay, x1, y1, depth - 1, randomness, phase);
+      kochSegment(x1, y1, x2, y2, depth - 1, randomness, phase);
+      kochSegment(x2, y2, x3, y3, depth - 1, randomness, phase);
+      kochSegment(x3, y3, bx, by, depth - 1, randomness, phase);
+    }
+
+    function drawKoch(depth, randomness, phase) {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 + 20;
+      const size = 280 + Math.sin(phase * 0.8) * 26;
+      const pts = [];
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + i * (2 * Math.PI / 3) + phase * 0.08;
+        pts.push({ x: cx + Math.cos(a) * size, y: cy + Math.sin(a) * size });
+      }
+      kochSegment(pts[0].x, pts[0].y, pts[1].x, pts[1].y, depth, randomness, phase);
+      kochSegment(pts[1].x, pts[1].y, pts[2].x, pts[2].y, depth, randomness, phase);
+      kochSegment(pts[2].x, pts[2].y, pts[0].x, pts[0].y, depth, randomness, phase);
+    }
+
+    function generateLSystem(iterations) {
+      let str = 'F';
+      const rules = ['FF-[-F+F+F]+[+F-F-F]', 'F[+F]F[-F]F', 'FF+[+F-F-F]-[-F+F+F]'];
+      for (let i = 0; i < iterations; i++) {
+        let next = '';
+        for (const ch of str) {
+          next += ch === 'F' ? rules[(i + str.length + Math.floor(seed)) % rules.length] : ch;
+        }
+        str = next;
+      }
+      return str;
+    }
+
+    function drawLSystem(depth, randomness, phase) {
+      const instructions = generateLSystem(Math.min(depth, 5));
+      const stack = [];
+      let x = canvas.width / 2;
+      let y = canvas.height - 55;
+      let angle = -Math.PI / 2;
+      const step = Math.max(4, 14 - depth) + Math.sin(phase) * 0.6;
+      const turn = (20 + randomness * 0.22) * Math.PI / 180;
+      let segmentIndex = 0;
+
+      for (const ch of instructions) {
+        if (ch === 'F') {
+          const x2 = x + Math.cos(angle) * step;
+          const y2 = y + Math.sin(angle) * step;
+          const t = (Math.sin(phase + segmentIndex * 0.08) + 1) / 2;
+          styleLine(t, 0.9 + t * 1.8);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          if (segmentIndex % 18 === 0) {
+            ctx.beginPath();
+            ctx.fillStyle = mixColor(strokeColorEl.value, accentColorEl.value, t, 0.28);
+            ctx.arc(x2, y2, 1.8 + t * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          x = x2; y = y2; segmentIndex++;
+        } else if (ch === '+') {
+          angle += turn + Math.sin(phase + segmentIndex * 0.03) * 0.04;
+        } else if (ch === '-') {
+          angle -= turn + Math.cos(phase + segmentIndex * 0.03) * 0.04;
+        } else if (ch === '[') {
+          stack.push({ x, y, angle });
+        } else if (ch === ']') {
+          const state = stack.pop();
+          if (state) ({ x, y, angle } = state);
+        }
+      }
+    }
+
+    function drawChaos(depth, randomness, phase) {
+      const sides = 3 + Math.floor((seed % 4 + 4) % 4);
+      const radius = 250 + Math.sin(phase) * 24;
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const vertices = [];
+      for (let i = 0; i < sides; i++) {
+        const a = -Math.PI / 2 + i * (2 * Math.PI / sides) + phase * 0.05;
+        vertices.push({ x: centerX + Math.cos(a) * radius, y: centerY + Math.sin(a) * radius });
+      }
+
+      let p = { x: centerX + Math.cos(seed) * 120, y: centerY + Math.sin(seed) * 120 };
+      const ratio = 0.42 + randomness / 260 + Math.sin(phase * 0.9) * 0.015;
+      const points = 2400 + depth * 4200;
+
+      for (let i = 0; i < points; i++) {
+        const v = vertices[Math.floor((Math.sin(seed + i * 12.9898) * 9999 % 1 + 1) * vertices.length) % vertices.length];
+        p.x = p.x + (v.x - p.x) * ratio;
+        p.y = p.y + (v.y - p.y) * ratio;
+        const t = (Math.sin(phase + i * 0.0008) + 1) / 2;
+        const fill = mixColor(strokeColorEl.value, accentColorEl.value, t, 0.22 + t * 0.5);
+        ctx.fillStyle = fill;
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = fill;
+        ctx.fillRect(p.x, p.y, 1.3, 1.3);
+      }
+      ctx.shadowBlur = 0;
+
+      for (const v of vertices) {
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.arc(v.x, v.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawFrame() {
+      if (paused) return;
+      const speed = Number(speedEl.value) / 100;
+      time += 0.85 + speed * 1.6;
+      const phase = time * 0.025;
+      const depth = Number(depthEl.value);
+      const randomness = Number(randomnessEl.value);
+      const mode = modeEl.value;
+
+      clearCanvas();
+      drawBackgroundFX();
+      drawGlowParticles();
+
+      if (mode === 'tree') {
+        drawTree(canvas.width / 2, canvas.height - 36, 150 + Math.sin(phase) * 8, -Math.PI / 2, depth + 2, randomness, phase);
+      } else if (mode === 'koch') {
+        drawKoch(Math.min(depth, 6), randomness, phase);
+      } else if (mode === 'lsystem') {
+        drawLSystem(Math.min(depth, 5), randomness, phase);
+      } else if (mode === 'chaos') {
+        drawChaos(depth, randomness, phase);
+      }
+
+      overlay.textContent = `${modeEl.options[modeEl.selectedIndex].text}｜層級 ${depth}｜動畫速度 ${speedEl.value}`;
+      meterBar.style.width = `${30 + Math.sin(time * 0.03) * 20 + Number(speedEl.value) * 0.4}%`;
+
+      if (autoPlayEl.checked) {
+        animationId = requestAnimationFrame(drawFrame);
+      }
+    }
+
+    function regenerate() {
+      cancelAnimationFrame(animationId);
+      paused = false;
+      seed = Math.random() * 10000;
+      initParticles();
+      initStars();
+      clearCanvas(true);
+      drawFrame();
+    }
+
+    function runLoop() {
+      cancelAnimationFrame(animationId);
+      if (autoPlayEl.checked && !paused) {
+        animationId = requestAnimationFrame(drawFrame);
+      } else {
+        clearCanvas(true);
+        drawBackgroundFX();
+        drawGlowParticles();
+        const phase = time * 0.025;
+        const depth = Number(depthEl.value);
+        const randomness = Number(randomnessEl.value);
+        const mode = modeEl.value;
+        if (mode === 'tree') drawTree(canvas.width / 2, canvas.height - 36, 150 + Math.sin(phase) * 8, -Math.PI / 2, depth + 2, randomness, phase);
+        if (mode === 'koch') drawKoch(Math.min(depth, 6), randomness, phase);
+        if (mode === 'lsystem') drawLSystem(Math.min(depth, 5), randomness, phase);
+        if (mode === 'chaos') drawChaos(depth, randomness, phase);
+      }
+    }
+
+    function downloadImage() {
+      const link = document.createElement('a');
+      link.download = 'luxury-fractal-animation-frame.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function togglePause() {
+      paused = !paused;
+      pauseBtn.textContent = paused ? '繼續動畫' : '暫停 / 繼續動畫';
+      if (!paused) runLoop();
+    }
+
+    [depthEl, randomnessEl, speedEl].forEach(el => {
+      el.addEventListener('input', () => {
+        updateLabels();
+        runLoop();
+      });
+    });
+
+    [modeEl, strokeColorEl, accentColorEl, bgColorEl, autoPlayEl, particlesEl, trailEl, starsEl].forEach(el => {
+      el.addEventListener('change', () => {
+        if (el === particlesEl) initParticles();
+        if (el === starsEl) initStars();
+        runLoop();
+      });
+    });
+
+    generateBtn.addEventListener('click', regenerate);
+    pauseBtn.addEventListener('click', togglePause);
+    saveBtn.addEventListener('click', downloadImage);
+    clearBtn.addEventListener('click', () => clearCanvas(true));
+
+    window.addEventListener('resize', runLoop);
+
+    updateLabels();
+    initParticles();
+    initStars();
+    regenerate();
+  </script>
+</body>
+</html>
